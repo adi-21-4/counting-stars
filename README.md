@@ -4,7 +4,7 @@ A full-stack website for **Counting Stars** (`#29QCLVURL`), a Clash of Clans cla
 
 ## Live Website
 
-- **Frontend:** https://counting-stars-frontend.onrender.com
+- **Frontend:** https://countingstars.onrender.com
 - **Backend API:** https://counting-stars-ge5i.onrender.com
 - **Clan tag:** `#29QCLVURL`
 
