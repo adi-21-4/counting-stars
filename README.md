@@ -10,6 +10,20 @@ A full-stack website for **Counting Stars** (`#29QCLVURL`), a Clash of Clans cla
 
 > The website depends on the availability of the hosted backend, the Clash of Clans API, and the configured API proxy. Initial requests can take longer while the hosting service starts or external API requests complete.
 
+## Screenshots
+
+| Home | War centre |
+| --- | --- |
+| ![Home page with a floating 3D village](docs/screenshots/home.png) | ![Battle ready panel with a 3D war camp](docs/screenshots/battle.png) |
+
+| Members | Wars |
+| --- | --- |
+| ![Clan members page with the top three on a podium](docs/screenshots/members.png) | ![Current war against another clan](docs/screenshots/wars.png) |
+
+| Join | Mobile |
+| --- | --- |
+| ![Clan requirements and application form](docs/screenshots/join.png) | <img src="docs/screenshots/mobile.png" alt="Home page on a phone" width="260"> |
+
 ## Features
 
 - **Live clan information** retrieved from the Clash of Clans API
