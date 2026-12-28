@@ -172,6 +172,8 @@ The current deployment uses separate frontend and backend services.
 
 Configure the required environment variables in Render's Environment settings, including `CLASH_API_TOKEN`, `JWT_SECRET_KEY`, and `DATABASE_URL`, plus `CLASH_PROXY_URL` when a proxy is being used. Configure the clan tag (`#29QCLVURL`) wherever the backend defines its clan configuration. Keep all secret values out of source control.
 
+Render has no single fixed outbound IP on the free plan. To use the free [RoyaleAPI proxy](https://docs.royaleapi.com/proxy.html), set `CLASH_API_BASE_URL` to `https://cocproxy.royaleapi.dev/v1`, create a Clash API key that allows the IP address listed in those docs, and leave `CLASH_PROXY_URL` unset.
+
 ### Frontend service
 
 - **Root directory:** repository root

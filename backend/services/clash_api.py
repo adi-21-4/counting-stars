@@ -7,7 +7,10 @@ load_dotenv()
 CLASH_API_TOKEN = os.getenv("CLASH_API_TOKEN")
 CLASH_PROXY_URL = os.getenv("CLASH_PROXY_URL")
 
-BASE_URL = "https://api.clashofclans.com/v1"
+# Hosts without a fixed IP can point this at a relay that has one.
+BASE_URL = (
+    os.getenv("CLASH_API_BASE_URL") or "https://api.clashofclans.com/v1"
+).strip().rstrip("/")
 
 
 def get_headers():
