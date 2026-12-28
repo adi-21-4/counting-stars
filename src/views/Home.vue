@@ -7,6 +7,7 @@ import GameIcon from '../components/GameIcon.vue'
 import LoadError from '../components/LoadError.vue'
 import VillageScene from '../components/VillageScene.vue'
 import WakingNote from '../components/WakingNote.vue'
+import WarCampScene from '../components/WarCampScene.vue'
 
 const CLAN_TAG = '#29QCLVURL'
 
@@ -144,7 +145,7 @@ onMounted(() => {
 
           <RouterLink to="/wars" class="btn btn-gold mt-9">View current war</RouterLink>
         </div>
-        <GameIcon name="swords" class="war-art" />
+        <WarCampScene class="war-art" />
       </div>
     </section>
 
@@ -354,23 +355,16 @@ onMounted(() => {
 
 .war-art {
   position: absolute;
-  right: 5%;
-  top: 50%;
-  width: clamp(16rem, 32vw, 26rem);
-  height: auto;
-  transform: translateY(-50%);
+  inset: 0 0 0 auto;
+  width: 46%;
 }
 
 @media (max-width: 899px) {
   .war-art {
-    top: 1rem;
-    right: 1rem;
-    width: 5.5rem;
-    transform: none;
-  }
-
-  .war :is(h2, h2 + p) {
-    padding-right: 5rem;
+    position: relative;
+    width: auto;
+    height: 21rem;
+    margin: 1.5rem -1rem -1rem;
   }
 }
 
@@ -405,6 +399,7 @@ onMounted(() => {
 
 .recruit-art {
   display: flex;
+  align-items: flex-end;
   justify-content: center;
 }
 
