@@ -188,6 +188,15 @@ Configure the required environment variables in Render's Environment settings, i
 
 Render has no single fixed outbound IP on the free plan. To use the free [RoyaleAPI proxy](https://docs.royaleapi.com/proxy.html), set `CLASH_API_BASE_URL` to `https://cocproxy.royaleapi.dev/v1`, create a Clash API key that allows the IP address listed in those docs, and leave `CLASH_PROXY_URL` unset.
 
+### Keeping the backend awake
+
+Render puts a free web service to sleep after 15 minutes without a request, and the next visitor then waits about a minute. Two things stop that:
+
+- **The backend calls itself.** `backend/services/keep_alive.py` requests `/api/health` on the service's own public address every 5 minutes. On Render this needs no setup, because Render sets `RENDER_EXTERNAL_URL`. On another host, set `KEEP_ALIVE_URL` to the full health check address. `KEEP_ALIVE_INTERVAL` changes the number of seconds between calls, and `0` turns the calls off. Nothing runs locally, where neither address is set.
+- **GitHub calls it from outside.** `.github/workflows/keep-alive.yml` requests the same address every 10 minutes, which wakes the service if it does fall asleep. GitHub can run scheduled workflows late, and turns them off after 60 days without a commit, so this is only a backup.
+
+A service that never sleeps uses about 744 of the 750 free instance hours Render gives each month, so a second free web service on the same account would run out. The health check does not touch the database, so it does not keep the database awake.
+
 ### Frontend service
 
 - **Root directory:** repository root

@@ -27,6 +27,8 @@ from services.clash_api import (
     get_war_log
 )
 
+from services import keep_alive
+
 
 load_dotenv()
 
@@ -146,6 +148,12 @@ def health():
         "status": "online",
         "service": "Counting Stars API"
     }), 200
+
+
+# The host puts the service to sleep when nobody visits, and the next
+# visitor then waits about a minute. Calling the health check from here
+# every few minutes keeps it awake. Does nothing on a local machine.
+keep_alive.start()
 
 
 # --------------------------------------------------
