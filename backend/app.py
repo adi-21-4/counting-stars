@@ -51,6 +51,13 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv(
 
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
+# The hosted database sleeps when idle and drops its connections, so test
+# each one before using it and replace any that have been open a while.
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+    "pool_pre_ping": True,
+    "pool_recycle": 280
+}
+
 
 # --------------------------------------------------
 # JWT

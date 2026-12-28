@@ -56,6 +56,17 @@ body {
 }
 
 @layer base {
+  /* No blinking text cursor on ordinary page text, only where you can type */
+  html {
+    caret-color: transparent;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: auto;
+  }
+
   button {
     cursor: pointer;
   }
