@@ -1,74 +1,29 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import {
-  getClan,
-  getAnnouncements
-} from '../services/api'
+import { computed, onMounted, ref } from 'vue'
+import { Check, Copy, MapPin } from 'lucide-vue-next'
+import { getAnnouncements } from '../services/api'
+import { useClan } from '../composables/useClan'
+import GameIcon from '../components/GameIcon.vue'
+import LoadError from '../components/LoadError.vue'
+import VillageScene from '../components/VillageScene.vue'
+import WakingNote from '../components/WakingNote.vue'
 
-const clan = ref(null)
-const loading = ref(true)
-const error = ref(false)
+const CLAN_TAG = '#29QCLVURL'
+
+const { clan, loading, error, fetchClan } = useClan()
 
 const announcements = ref([])
 const announcementsLoading = ref(true)
 const announcementsError = ref(false)
 
-const stats = ref([
-  { title: 'Clan Level', value: '--' },
-  { title: 'Members', value: '-- / 50' },
-  { title: 'War Wins', value: '--' },
-  { title: 'Clan Points', value: '--' }
+const number = value => (value != null ? value.toLocaleString() : '--')
+
+const stats = computed(() => [
+  { title: 'Clan level', value: number(clan.value?.clanLevel), icon: 'castle' },
+  { title: 'Members', value: `${clan.value?.members ?? '--'} / 50`, icon: 'helmet' },
+  { title: 'War wins', value: number(clan.value?.warWins), icon: 'swords' },
+  { title: 'Clan points', value: number(clan.value?.clanPoints), icon: 'trophy' }
 ])
-
-const fetchClan = async () => {
-  loading.value = true
-  error.value = false
-
-  const result = await getClan()
-
-  if (result.code !== 0) {
-    error.value = true
-    loading.value = false
-    return
-  }
-
-  const response = result.data
-
-  if (!response.success) {
-    error.value = true
-    loading.value = false
-    return
-  }
-
-  const data = response.data
-
-  clan.value = data
-
-  stats.value = [
-    {
-      title: 'Clan Level',
-      value: data.clanLevel ?? '--'
-    },
-    {
-      title: 'Members',
-      value: data.members
-        ? `${data.members} / 50`
-        : '-- / 50'
-    },
-    {
-      title: 'War Wins',
-      value: data.warWins ?? '--'
-    },
-    {
-      title: 'Clan Points',
-      value: data.clanPoints != null
-        ? data.clanPoints.toLocaleString()
-        : '--'
-    }
-  ]
-
-  loading.value = false
-}
 
 const fetchAnnouncements = async () => {
   announcementsLoading.value = true
@@ -76,680 +31,399 @@ const fetchAnnouncements = async () => {
 
   const result = await getAnnouncements()
 
-  if (result.code !== 0) {
+  if (result.code !== 0 || !result.data?.success) {
     announcementsError.value = true
-    announcementsLoading.value = false
-    return
+  } else {
+    announcements.value = result.data.announcements || []
   }
-
-  const response = result.data
-
-  if (!response.success) {
-    announcementsError.value = true
-    announcementsLoading.value = false
-    return
-  }
-
-  announcements.value = response.announcements || []
 
   announcementsLoading.value = false
 }
 
-const formatAnnouncementDate = (dateString) => {
-  if (!dateString) {
-    return ''
-  }
+const formatAnnouncementDate = dateString =>
+  dateString
+    ? new Date(dateString).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : ''
 
-  return new Date(dateString).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  })
+const categories = {
+  general: { label: 'General', icon: 'scroll' },
+  war: { label: 'War', icon: 'swords' },
+  cwl: { label: 'CWL', icon: 'trophy' },
+  recruitment: { label: 'Recruitment', icon: 'helmet' },
+  event: { label: 'Event', icon: 'star' },
+  important: { label: 'Important', icon: 'flame' }
 }
+const category = name => categories[name] || categories.general
 
-const categoryClass = (category) => {
-  const classes = {
-    general: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    war: 'bg-red-500/10 text-red-400 border-red-500/20',
-    cwl: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
-    recruitment: 'bg-green-500/10 text-green-400 border-green-500/20',
-    event: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    important: 'bg-orange-500/10 text-orange-400 border-orange-500/20'
+const copied = ref(false)
+const copyTag = async () => {
+  try {
+    await navigator.clipboard.writeText(CLAN_TAG)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1800)
+  } catch {
+    // Clipboard blocked: the tag is still visible to copy by hand.
   }
-
-  return classes[category] ||
-    'bg-slate-800 text-slate-400 border-slate-700'
-}
-
-const categoryLabel = (category) => {
-  const labels = {
-    general: 'General',
-    war: 'War',
-    cwl: 'CWL',
-    recruitment: 'Recruitment',
-    event: 'Event',
-    important: 'Important'
-  }
-
-  return labels[category] || 'General'
 }
 
 onMounted(() => {
-  fetchClan()
+  if (!clan.value) fetchClan()
   fetchAnnouncements()
 })
 </script>
 
-
 <template>
-  <main class="min-h-screen bg-slate-950 text-white">
+  <div>
+    <!-- HERO -->
+    <section class="hero">
+      <VillageScene />
 
-    <!-- HERO SECTION -->
-    <section
-      class="relative overflow-hidden border-b border-slate-800"
-    >
-
-      <!-- Background glow -->
-      <div
-        class="absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-blue-600/20 blur-3xl"
-      ></div>
-
-      <div
-        class="absolute bottom-0 left-0 h-72 w-72 rounded-full bg-purple-600/10 blur-3xl"
-      ></div>
-
-      <div
-        class="relative mx-auto flex max-w-7xl flex-col items-center gap-6 px-6 py-10 text-center sm:gap-8 sm:py-14 md:flex-row md:gap-10 md:py-20 md:text-left lg:px-8"
-      >
-
-        <!-- Clan Badge -->
-        <div class="flex-shrink-0">
-          <div
-            class="flex h-28 w-28 items-center justify-center rounded-3xl border border-slate-700 bg-slate-900 p-4 shadow-2xl shadow-blue-900/20 sm:h-36 sm:w-36 sm:p-5 md:h-40 md:w-40"
-          >
-
-            <img
-              v-if="clan?.badgeUrls?.large"
-              :src="clan.badgeUrls.large"
-              alt="Counting Stars clan badge"
-              class="h-full w-full object-contain"
-            />
-
-            <div
-              v-else-if="loading"
-              class="h-12 w-12 animate-spin rounded-full border-4 border-slate-700 border-t-blue-500"
-            ></div>
-
-            <div
-              v-else
-              class="text-4xl"
-            >
-              ⭐
-            </div>
-
-          </div>
-        </div>
-
-
-        <!-- Hero Content -->
-        <div class="flex-1">
-
-          <h1
-            class="text-4xl font-black tracking-tight sm:text-5xl lg:text-7xl"
-          >
-            Counting
-            <span class="text-blue-500">Stars</span>
-          </h1>
-
-
-          <p
-            class="mt-3 max-w-2xl text-base leading-7 text-slate-400 sm:mt-4 sm:text-lg sm:leading-8"
-          >
-            Welcome to Counting Stars — a competitive Clash of Clans
-            community focused on wars, Clan Games, Clan Capital and
+      <div class="wrap hero-copy">
+        <div class="hero-text">
+          <h1 class="lettering hero-title">Counting Stars</h1>
+          <p class="hero-lead">
+            A competitive Clash of Clans community focused on wars, Clan Games, Clan Capital and
             building a strong team together.
           </p>
-
-
-          <!-- Clan Tag -->
-          <div
-            class="mt-6 flex flex-wrap items-center justify-center gap-3 md:justify-start"
-          >
-
-            <span class="text-sm text-slate-500">
-              Clan Tag
-            </span>
-
-            <span
-              class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-300"
-            >
-              #29QCLVURL
-            </span>
-
-            <span
-              v-if="clan?.location?.name"
-              class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-300"
-            >
-              🌍 {{ clan.location.name }}
-            </span>
-
+          <div class="hero-actions">
+            <RouterLink to="/join" class="btn btn-gold">Join the clan</RouterLink>
+            <button type="button" class="btn btn-night" :aria-label="`Copy clan tag ${CLAN_TAG}`" @click="copyTag">
+              {{ copied ? 'Tag copied' : CLAN_TAG }}
+              <Check v-if="copied" class="h-5 w-5" aria-hidden="true" />
+              <Copy v-else class="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
-
         </div>
-
-      </div>
-    </section>
-
-
-    <!-- ERROR MESSAGE -->
-    <section
-      v-if="error"
-      class="mx-auto max-w-7xl px-6 pt-8 lg:px-8"
-    >
-
-      <div
-        class="rounded-xl border border-red-500/30 bg-red-500/10 p-5 text-red-400"
-      >
-
-        <p class="font-semibold">
-          Unable to load live clan data.
-        </p>
-
-        <p class="mt-1 text-sm text-red-400/80">
-          Make sure the Flask backend and Clash of Clans API are running.
-        </p>
-
-        <button
-          @click="fetchClan"
-          class="mt-4 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-600"
-        >
-          Try Again
-        </button>
-
-      </div>
-    </section>
-
-
-    <!-- STATS -->
-    <section class="mx-auto max-w-7xl px-6 py-12 lg:px-8">
-
-      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-
-        <div
-          v-for="stat in stats"
-          :key="stat.title"
-          class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 transition hover:border-blue-500/40 hover:bg-slate-900"
-        >
-
-          <p class="text-sm font-medium text-slate-500">
-            {{ stat.title }}
-          </p>
-
-          <p
-            v-if="loading"
-            class="mt-3 h-9 w-24 animate-pulse rounded bg-slate-800"
-          ></p>
-
-          <p
-            v-else
-            class="mt-3 text-3xl font-bold text-white"
-          >
-            {{ stat.value }}
-          </p>
-
-        </div>
-
-      </div>
-    </section>
-
-
-    <!-- ANNOUNCEMENTS -->
-    <section
-      v-if="!announcementsLoading && announcements.length"
-      class="border-y border-slate-800 bg-slate-900/40"
-    >
-
-      <div
-        class="mx-auto max-w-7xl px-6 py-16 lg:px-8"
-      >
-
-        <!-- Heading -->
-        <div
-          class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
-        >
-
-          <div>
-
-            <p
-              class="text-sm font-medium text-blue-400"
-            >
-              CLAN NEWS
-            </p>
-
-            <h2
-              class="mt-1 text-3xl font-bold"
-            >
-              Latest Announcements
-            </h2>
-
-            <p
-              class="mt-2 text-slate-500"
-            >
-              Important updates and news from Counting Stars.
-            </p>
-
-          </div>
-
-        </div>
-
-
-        <!-- Announcement Cards -->
-        <div
-          class="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3"
-        >
-
-          <article
-            v-for="announcement in announcements.slice(0, 3)"
-            :key="announcement.id"
-            class="group rounded-2xl border border-slate-800 bg-slate-950 p-6 transition hover:border-blue-500/40 hover:bg-slate-900"
-          >
-
-            <!-- Category + Date -->
-            <div
-              class="flex items-center justify-between gap-3"
-            >
-
-              <span
-                :class="[
-                  'rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide',
-                  categoryClass(announcement.category)
-                ]"
-              >
-                {{ categoryLabel(announcement.category) }}
-              </span>
-
-              <span
-                class="text-xs text-slate-600"
-              >
-                {{ formatAnnouncementDate(announcement.createdAt) }}
-              </span>
-
-            </div>
-
-
-            <!-- Title -->
-            <h3
-              class="mt-5 text-xl font-bold text-white transition group-hover:text-blue-400"
-            >
-              {{ announcement.title }}
-            </h3>
-
-
-            <!-- Content -->
-            <p
-              class="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-400"
-            >
-              {{ announcement.content }}
-            </p>
-
-          </article>
-
-        </div>
-
       </div>
 
+      <div class="battlement"></div>
     </section>
 
-
-    <!-- ANNOUNCEMENTS ERROR -->
-    <section
-      v-if="announcementsError"
-      class="mx-auto max-w-7xl px-6 pt-8 lg:px-8"
-    >
-
-      <div
-        class="rounded-xl border border-slate-800 bg-slate-900 p-5"
-      >
-
-        <p class="text-sm text-slate-400">
-          Announcements are currently unavailable.
-        </p>
-
-      </div>
-
-    </section>
-
-
-    <!-- CLAN INFORMATION -->
-    <section
-      v-if="clan"
-      class="mx-auto max-w-7xl px-6 pb-12 lg:px-8"
-    >
-
-      <div
-        class="grid grid-cols-1 gap-6 lg:grid-cols-3"
-      >
-
-        <!-- Clan Info -->
-        <div
-          class="rounded-2xl border border-slate-800 bg-slate-900 p-6 lg:col-span-2"
-        >
-
-          <div class="flex items-center justify-between">
-
-            <div>
-
-              <p class="text-sm font-medium text-blue-400">
-                ABOUT THE CLAN
-              </p>
-
-              <h2 class="mt-1 text-2xl font-bold">
-                Counting Stars
-              </h2>
-
-            </div>
-
-            <div
-              v-if="clan?.warLeague?.name"
-              class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-400"
-            >
-              {{ clan.warLeague.name }}
-            </div>
-
+    <!-- CLAN NUMBERS -->
+    <section class="wrap pt-8" aria-label="Clan at a glance">
+      <dl class="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-6 lg:grid-cols-4">
+        <div v-for="stat in stats" :key="stat.title" class="hud">
+          <GameIcon :name="stat.icon" class="hud-icon" />
+          <div class="hud-bar">
+            <dt class="text-sm font-bold text-slate-300">{{ stat.title }}</dt>
+            <dd class="num text-xl sm:text-3xl">
+              <span v-if="loading" class="wait my-1 block h-6 w-16"></span>
+              <template v-else>{{ stat.value }}</template>
+            </dd>
           </div>
-
-
-          <p
-            class="mt-5 leading-7 text-slate-400"
-          >
-            {{ clan.description || 'No clan description available.' }}
-          </p>
-
-
-          <!-- Clan Labels -->
-          <div
-            v-if="clan.labels?.length"
-            class="mt-6 flex flex-wrap gap-2"
-          >
-
-            <span
-              v-for="label in clan.labels"
-              :key="label.id"
-              class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-400"
-            >
-              {{ label.name }}
-            </span>
-
-          </div>
-
         </div>
-
-
-        <!-- Clan Capital -->
-        <div
-          class="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-        >
-
-          <p class="text-sm font-medium text-purple-400">
-            CLAN CAPITAL
-          </p>
-
-          <h2 class="mt-1 text-2xl font-bold">
-            Capital Hall
-          </h2>
-
-          <div class="mt-6 flex items-end gap-3">
-
-            <span
-              class="text-lg font-black leading-tight text-white sm:text-2xl"
-            >
-              {{ clan.capitalLeague?.name
-                ? clan.capitalLeague.name
-                : '--'
-              }}
-            </span>
-
-          </div>
-
-          <div class="mt-5 space-y-3">
-
-            <div class="flex justify-between">
-
-              <span class="text-sm text-slate-500">
-                Capital Points
-              </span>
-
-              <span class="font-semibold text-white">
-                {{ clan.clanCapitalPoints?.toLocaleString() ?? '--' }}
-              </span>
-
-            </div>
-
-            <div class="flex justify-between">
-
-              <span class="text-sm text-slate-500">
-                Builder Base Points
-              </span>
-
-              <span class="font-semibold text-white">
-                {{ clan.clanBuilderBasePoints?.toLocaleString() ?? '--' }}
-              </span>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      </div>
-
+      </dl>
+      <WakingNote v-if="loading" class="mt-6" />
+      <LoadError v-if="error" class="mt-8" title="Live clan data isn't loading" @retry="fetchClan" />
     </section>
-
 
     <!-- WAR CENTER -->
-    <section
-      class="border-y border-slate-800 bg-slate-900/40"
-    >
+    <section class="wrap mt-20">
+      <div class="war">
+        <div class="relative z-10 max-w-xl">
+          <h2 class="lettering text-4xl sm:text-5xl">Battle ready</h2>
+          <p class="mt-4 text-lg text-white">Follow our clan's war activity and performance.</p>
 
-      <div
-        class="mx-auto max-w-7xl px-6 py-16 lg:px-8"
-      >
+          <dl class="mt-8 flex flex-wrap items-end gap-x-10 gap-y-6">
+            <div>
+              <dt class="font-bold text-[#ffd9cf]">War wins</dt>
+              <dd class="lettering text-7xl leading-none sm:text-8xl">{{ clan?.warWins ?? '--' }}</dd>
+            </div>
+            <div>
+              <dt class="font-bold text-[#ffd9cf]">Win streak</dt>
+              <dd class="num flex items-center gap-2 text-4xl">
+                <GameIcon name="flame" class="h-10 w-10" />
+                {{ clan?.warWinStreak ?? '--' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="font-bold text-[#ffd9cf]">War league</dt>
+              <dd class="num text-2xl leading-10">{{ clan?.warLeague?.name ?? '--' }}</dd>
+            </div>
+          </dl>
 
-        <div
-          class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
-        >
-
-          <div>
-
-            <p class="text-sm font-medium text-red-400">
-              WAR CENTER
-            </p>
-
-            <h2 class="mt-1 text-3xl font-bold">
-              Battle Ready
-            </h2>
-
-            <p class="mt-2 text-slate-500">
-              Follow our clan's war activity and performance.
-            </p>
-
-          </div>
-
-          <RouterLink
-            to="/wars"
-            class="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:border-blue-500 hover:text-blue-400"
-          >
-            View Wars →
-          </RouterLink>
-
+          <RouterLink to="/wars" class="btn btn-gold mt-9">View current war</RouterLink>
         </div>
-
-
-        <div
-          class="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3"
-        >
-
-          <!-- War Wins -->
-          <div
-            class="rounded-2xl border border-slate-800 bg-slate-950 p-6"
-          >
-
-            <div class="flex items-center justify-between">
-
-              <span class="text-sm text-slate-500">
-                War Wins
-              </span>
-
-              <span class="text-2xl">
-                ⚔️
-              </span>
-
-            </div>
-
-            <p class="mt-3 text-4xl font-black">
-              {{ clan?.warWins ?? '--' }}
-            </p>
-
-          </div>
-
-
-          <!-- War Win Streak -->
-          <div
-            class="rounded-2xl border border-slate-800 bg-slate-950 p-6"
-          >
-
-            <div class="flex items-center justify-between">
-
-              <span class="text-sm text-slate-500">
-                War Win Streak
-              </span>
-
-              <span class="text-2xl">
-                🔥
-              </span>
-
-            </div>
-
-            <p class="mt-3 text-4xl font-black">
-              {{ clan?.warWinStreak ?? '--' }}
-            </p>
-
-          </div>
-
-
-          <!-- War League -->
-          <div
-            class="rounded-2xl border border-slate-800 bg-slate-950 p-6"
-          >
-
-            <div class="flex items-center justify-between">
-
-              <span class="text-sm text-slate-500">
-                War League
-              </span>
-
-              <span class="text-2xl">
-                🏆
-              </span>
-
-            </div>
-
-            <p
-              class="mt-3 text-2xl font-black"
-            >
-              {{ clan?.warLeague?.name ?? '--' }}
-            </p>
-
-          </div>
-
-        </div>
-
+        <GameIcon name="swords" class="war-art" />
       </div>
-
     </section>
 
+    <!-- ANNOUNCEMENTS -->
+    <section v-if="announcements.length || announcementsError" class="wrap mt-20">
+      <h2 class="text-4xl sm:text-5xl">Latest announcements</h2>
+
+      <p v-if="announcementsError" class="mt-4 text-slate-300">
+        Announcements are currently unavailable.
+      </p>
+
+      <div v-else class="board mt-7">
+        <article
+          v-for="announcement in announcements.slice(0, 3)"
+          :key="announcement.id"
+          class="notice"
+        >
+          <div class="flex items-center gap-3">
+            <GameIcon :name="category(announcement.category).icon" class="h-12 w-12" />
+            <p class="text-sm font-bold leading-snug text-bark">
+              {{ category(announcement.category).label }}<br />
+              <time :datetime="announcement.createdAt">{{ formatAnnouncementDate(announcement.createdAt) }}</time>
+            </p>
+          </div>
+          <h3 class="mt-4 font-display text-2xl leading-tight">{{ announcement.title }}</h3>
+          <p class="mt-2 whitespace-pre-wrap leading-relaxed">{{ announcement.content }}</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ABOUT AND CAPITAL -->
+    <section v-if="clan" class="wrap mt-20 grid gap-12 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
+      <div>
+        <h2 class="text-4xl sm:text-5xl">About the clan</h2>
+        <p class="mt-5 max-w-[62ch] text-xl leading-relaxed text-slate-300">
+          {{ clan.description || 'No clan description available.' }}
+        </p>
+        <ul v-if="clan.labels?.length || clan.location?.name" class="mt-6 flex flex-wrap gap-x-6 gap-y-3 font-bold">
+          <li v-if="clan.location?.name" class="flex items-center gap-2">
+            <MapPin class="h-6 w-6 text-yellow-400" aria-hidden="true" />
+            {{ clan.location.name }}
+          </li>
+          <li v-for="label in clan.labels" :key="label.id" class="flex items-center gap-2">
+            <img v-if="label.iconUrls?.small" :src="label.iconUrls.small" alt="" class="h-7 w-7" />
+            <GameIcon v-else name="star" class="h-6 w-6" />
+            {{ label.name }}
+          </li>
+        </ul>
+      </div>
+
+      <div class="flex items-start gap-5">
+        <GameIcon name="capital" class="h-28 w-28 sm:h-36 sm:w-36" />
+        <div class="min-w-0 flex-1">
+          <h2 class="text-3xl">Clan Capital</h2>
+          <p class="mt-1 text-lg text-slate-300">{{ clan.capitalLeague?.name ?? 'No league yet' }}</p>
+          <dl class="mt-4 grid gap-4">
+            <div>
+              <dt class="text-slate-400">Capital points</dt>
+              <dd class="num text-2xl">{{ number(clan.clanCapitalPoints) }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400">Builder Base points</dt>
+              <dd class="num text-2xl">{{ number(clan.clanBuilderBasePoints) }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
 
     <!-- RECRUITMENT -->
-    <section
-      class="mx-auto max-w-7xl px-6 py-16 lg:px-8"
-    >
-
-      <div
-        class="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/20 via-slate-900 to-purple-600/10 p-8 sm:p-12"
-      >
-
-        <div
-          class="relative z-10 max-w-2xl"
-        >
-
-          <p class="text-sm font-semibold uppercase tracking-wider text-blue-400">
-            Recruitment
-          </p>
-
-          <h2
-            class="mt-2 text-3xl font-bold sm:text-4xl"
-          >
-            Ready to join Counting Stars?
-          </h2>
-
-          <p
-            class="mt-4 leading-7 text-slate-400"
-          >
-            Looking for an active clan that participates in wars,
-            Clan Games and Clan Capital? Check our requirements and
-            send us your application.
-          </p>
-
-          <RouterLink
-            to="/join"
-            class="mt-7 inline-flex items-center rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-900/30 transition hover:bg-blue-500"
-          >
-            Join the Clan
-
-            <span class="ml-2">
-              →
-            </span>
-          </RouterLink>
-
+    <section class="wrap mt-24">
+      <div class="paper recruit">
+        <div class="recruit-art" aria-hidden="true">
+          <img src="/townhalls/17.webp" alt="" width="256" height="256" />
+          <img src="/townhalls/19.webp" alt="" width="256" height="256" />
+          <img src="/townhalls/18.webp" alt="" width="256" height="256" />
         </div>
-
-
-        <!-- Decorative glow -->
-        <div
-          class="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl"
-        ></div>
-
-        <div
-          class="absolute -bottom-20 right-20 h-48 w-48 rounded-full bg-purple-500/10 blur-3xl"
-        ></div>
-
+        <div>
+          <h2 class="text-4xl leading-tight sm:text-5xl">Ready to join Counting Stars?</h2>
+          <p class="mt-4 max-w-[56ch] text-lg leading-relaxed">
+            Looking for an active clan that participates in wars, Clan Games and Clan Capital?
+            Check our requirements and send us your application.
+          </p>
+          <RouterLink to="/join" class="btn btn-green mt-7">Join the clan</RouterLink>
+        </div>
       </div>
-
     </section>
-
-
-    <!-- FOOTER INFO -->
-    <section
-      class="border-t border-slate-800 bg-slate-950"
-    >
-
-      <div
-        class="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between lg:px-8"
-      >
-
-        <p>
-          Counting Stars
-          <span class="text-slate-700">•</span>
-          #29QCLVURL
-        </p>
-
-        <p v-if="clan?.chatLanguage?.name">
-          Chat Language: {{ clan.chatLanguage.name }}
-        </p>
-
-      </div>
-
-    </section>
-
-  </main>
+  </div>
 </template>
+
+<style scoped>
+.hero {
+  position: relative;
+  overflow: hidden;
+  height: clamp(36rem, calc(100svh - 11rem), 54rem);
+  background: linear-gradient(#14245a, #29478f 42%, #5a74bd 72%, #e6a184 100%);
+}
+
+.hero-copy {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 88%;
+  pointer-events: none;
+}
+
+.hero-text {
+  max-width: 31rem;
+}
+
+.hero-text :is(a, button) {
+  pointer-events: auto;
+}
+
+.hero-title {
+  font-size: clamp(3.6rem, 8.4vw, 6rem);
+  line-height: 0.92;
+}
+
+.hero-lead {
+  margin-top: 1.5rem;
+  max-width: min(44ch, 37vw);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.battlement {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1.5rem;
+  background: conic-gradient(from 90deg at 50% 50%, var(--color-slate-950) 180deg, transparent 0 270deg, var(--color-slate-950) 0) 0 0 / 5rem 100% repeat-x;
+  pointer-events: none;
+}
+
+@media (max-width: 899px) {
+  .hero {
+    height: clamp(40rem, calc(100svh - 6rem), 52rem);
+  }
+
+  .hero-copy {
+    align-items: flex-start;
+    height: auto;
+    padding-top: 1.75rem;
+  }
+
+  .hero-text {
+    max-width: 36rem;
+  }
+
+  .hero-title {
+    font-size: clamp(3rem, 15vw, 5rem);
+  }
+
+  .hero-lead {
+    margin-top: 1rem;
+    max-width: 44ch;
+    font-size: 1.05rem;
+  }
+
+  .hero-actions {
+    margin-top: 1.1rem;
+  }
+}
+
+/* Resource bars, like the counters along the top of the game */
+.hud {
+  display: flex;
+  align-items: center;
+}
+
+.hud-icon {
+  position: relative;
+  z-index: 1;
+  width: clamp(3.4rem, 7vw, 5rem);
+  height: auto;
+}
+
+.hud-bar {
+  flex: 1;
+  min-width: 0;
+  margin-left: -1.4rem;
+  padding: 0.55rem 0.5rem 0.65rem 1.9rem;
+  border: 2px solid #0c1530;
+  border-radius: 0.9rem;
+  background: var(--color-slate-900);
+  box-shadow: inset 0 3px 0 rgb(8 13 34 / 0.35);
+}
+
+.war {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.75rem, 5vw, 4rem);
+  border: 2px solid var(--color-ink);
+  border-radius: 1.5rem;
+  background: linear-gradient(115deg, var(--color-crimson-deep), var(--color-crimson) 60%, #a83a33);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), inset 0 -5px 0 rgb(40 8 18 / 0.4);
+}
+
+.war-art {
+  position: absolute;
+  right: 5%;
+  top: 50%;
+  width: clamp(16rem, 32vw, 26rem);
+  height: auto;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 899px) {
+  .war-art {
+    top: 1rem;
+    right: 1rem;
+    width: 5.5rem;
+    transform: none;
+  }
+
+  .war :is(h2, h2 + p) {
+    padding-right: 5rem;
+  }
+}
+
+/* Wooden notice board */
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: clamp(1rem, 2.5vw, 1.75rem);
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 2px solid var(--color-ink);
+  border-radius: 1.25rem;
+  background: repeating-linear-gradient(#8a5632 0 4.4rem, #6b3f22 4.4rem 4.55rem, #935d37 4.55rem 9rem, #6b3f22 9rem 9.15rem);
+  box-shadow: inset 0 0 0 7px #a86d42, inset 0 0 0 9px #57331b;
+}
+
+.notice {
+  height: 100%;
+  padding: 1.4rem;
+  border-radius: 0.4rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 6px 12px rgb(35 16 5 / 0.45);
+}
+
+.recruit {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding: clamp(1.75rem, 5vw, 3.5rem);
+}
+
+.recruit-art {
+  display: flex;
+  justify-content: center;
+}
+
+.recruit-art img {
+  width: 34%;
+  height: auto;
+  margin-inline: -2%;
+}
+
+.recruit-art img:nth-child(2) {
+  position: relative;
+  width: 42%;
+  z-index: 1;
+}
+
+@media (min-width: 900px) {
+  .recruit {
+    grid-template-columns: 1fr 1.25fr;
+    gap: 3.5rem;
+  }
+}
+</style>

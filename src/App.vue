@@ -1,239 +1,144 @@
 <script setup>
-import { ref } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { onMounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { Menu, X } from 'lucide-vue-next'
+import GameIcon from './components/GameIcon.vue'
+import { useClan } from './composables/useClan'
 
+const links = [
+  { to: '/', label: 'Home' },
+  { to: '/members', label: 'Members' },
+  { to: '/wars', label: 'Wars' },
+  { to: '/stats', label: 'Stats' }
+]
 
-
+const route = useRoute()
 const mobileMenuOpen = ref(false)
+const { clan, fetchClan } = useClan()
 
-const closeMobileMenu = () => {
-  mobileMenuOpen.value = false
-}
+watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 
-
+onMounted(() => {
+  if (!clan.value) fetchClan()
+})
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#080b12] text-white">
+  <div class="flex min-h-screen flex-col">
+    <a href="#content" class="btn btn-gold sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50">
+      Skip to content
+    </a>
 
-    <!-- NAVBAR -->
-    <nav class="border-b border-white/10 bg-black/30 backdrop-blur-xl">
-      <div
-        class="mx-auto flex max-w-7xl items-center justify-between px-6 py-5"
-      >
-
-        <!-- LOGO -->
-        <RouterLink
-          to="/"
-          class="flex items-center gap-3"
-        >
-
-          <!-- CLAN BADGE -->
-          <div
-            class="flex h-11 w-11 items-center justify-center
-                   rounded-xl bg-slate-900
-                   shadow-lg shadow-black/30"
-          >
-            <img
-              v-if="clan?.badgeUrls?.small"
-              :src="clan.badgeUrls.small"
-              alt="Counting Stars clan badge"
-              class="h-10 w-10 object-contain"
-            />
-
-            <!-- Fallback while loading -->
-            <span
-              v-else
-              class="text-2xl"
-            >
-              ⭐
-            </span>
-          </div>
-
-          <div>
-            <h1 class="font-black tracking-wide">
-              COUNTING STARS
-            </h1>
-
-            <p class="text-xs text-gray-400">
-              #29QCLVURL
-            </p>
-          </div>
-
-        </RouterLink>
-
-
-        <!-- DESKTOP NAV -->
-        <div class="hidden items-center gap-8 md:flex">
-
-          <RouterLink
-            to="/"
-            class="nav-link"
-          >
-            Home
-          </RouterLink>
-
-          <RouterLink
-            to="/members"
-            class="nav-link"
-          >
-            Members
-          </RouterLink>
-
-          <RouterLink
-            to="/wars"
-            class="nav-link"
-          >
-            Wars
-          </RouterLink>
-
-          <RouterLink
-            to="/stats"
-            class="nav-link"
-          >
-            Stats
-          </RouterLink>
-
-          <RouterLink
-            to="/join"
-            class="rounded-lg bg-yellow-400 px-5 py-2.5
-                   font-bold text-black transition
-                   hover:bg-yellow-300"
-          >
-            Join Us
-          </RouterLink>
-
-          <RouterLink
-            to="/admin"
-            class="rounded-lg border border-white/15
-                   bg-white/5 px-5 py-2.5
-                   font-bold text-gray-200 transition
-                  hover:bg-white/10 hover:text-white"
-          >
-           Admin Dashboard
-          </RouterLink>
-
-        </div>
-
-        <!-- MOBILE MENU BUTTON -->
-        <button
-          type="button"
-          class="flex h-11 w-11 items-center justify-center rounded-xl
-                 border border-white/10 bg-white/5 text-gray-200 md:hidden"
-          aria-label="Toggle navigation menu"
-          :aria-expanded="mobileMenuOpen"
-          @click="mobileMenuOpen = !mobileMenuOpen"
-        >
-          <span v-if="!mobileMenuOpen" class="text-2xl leading-none">☰</span>
-          <span v-else class="text-2xl leading-none">×</span>
-        </button>
-
-      </div>
-
-      <!-- MOBILE NAV -->
-      <div
-        v-if="mobileMenuOpen"
-        class="border-t border-white/10 bg-[#080b12]/95 px-4 py-4 md:hidden"
-      >
-        <div class="mx-auto max-w-7xl space-y-2">
-          <RouterLink @click="closeMobileMenu" to="/" class="mobile-nav-link">Home</RouterLink>
-          <RouterLink @click="closeMobileMenu" to="/members" class="mobile-nav-link">Members</RouterLink>
-          <RouterLink @click="closeMobileMenu" to="/wars" class="mobile-nav-link">Wars</RouterLink>
-          <RouterLink @click="closeMobileMenu" to="/stats" class="mobile-nav-link">Stats</RouterLink>
-          <RouterLink @click="closeMobileMenu" to="/join" class="mobile-nav-link mobile-nav-join">Join Us</RouterLink>
-          <RouterLink @click="closeMobileMenu" to="/admin" class="mobile-nav-link mobile-nav-admin">Admin Dashboard</RouterLink>
-        </div>
-      </div>
-    </nav>
-
-
-    <!-- PAGE CONTENT -->
-    <main>
-      <RouterView />
-    </main>
-
-
-    <!-- FOOTER -->
-    <footer class="border-t border-white/10 px-6 py-8">
-
-      <div
-        class="mx-auto flex max-w-7xl flex-col
-               justify-between gap-4 text-sm
-               text-gray-500 sm:flex-row"
-      >
-
-        <p class="flex items-center gap-2">
+    <header class="sticky top-0 z-40 border-b-2 border-[#0c1530] bg-slate-950" @keydown.esc="mobileMenuOpen = false">
+      <div class="wrap flex h-[4.5rem] items-center justify-between gap-4">
+        <RouterLink to="/" class="flex items-center gap-3 rounded-lg">
           <img
             v-if="clan?.badgeUrls?.small"
             :src="clan.badgeUrls.small"
             alt=""
-            class="h-6 w-6 object-contain"
+            class="h-12 w-12 object-contain"
           />
-
+          <GameIcon v-else name="shield" class="h-12 w-12" />
           <span>
-            Counting Stars · #29QCLVURL
+            <span class="block font-display text-xl leading-tight sm:text-2xl">Counting Stars</span>
+            <span class="block text-sm leading-tight text-slate-400">#29QCLVURL</span>
           </span>
-        </p>
+        </RouterLink>
 
-        <p>
-          Official Clan Headquarters
-        </p>
+        <nav class="hidden items-center gap-1 lg:flex" aria-label="Main">
+          <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">
+            {{ link.label }}
+          </RouterLink>
+          <RouterLink to="/admin" class="nav-link">Admin Dashboard</RouterLink>
+          <RouterLink to="/join" class="btn btn-gold btn-small ml-3">Join Us</RouterLink>
+        </nav>
 
+        <button
+          type="button"
+          class="btn btn-night btn-small w-12 !px-0 lg:hidden"
+          :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'"
+          :aria-expanded="mobileMenuOpen"
+          aria-controls="mobile-menu"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+        >
+          <X v-if="mobileMenuOpen" class="h-6 w-6" aria-hidden="true" />
+          <Menu v-else class="h-6 w-6" aria-hidden="true" />
+        </button>
       </div>
 
-    </footer>
+      <Transition name="menu">
+        <nav
+          v-if="mobileMenuOpen"
+          id="mobile-menu"
+          class="absolute inset-x-0 top-full border-b-2 border-[#0c1530] bg-slate-950 pb-5 pt-2 lg:hidden"
+          aria-label="Main"
+        >
+          <div class="wrap grid gap-1">
+            <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link text-lg">
+              {{ link.label }}
+            </RouterLink>
+            <RouterLink to="/admin" class="nav-link text-lg">Admin Dashboard</RouterLink>
+            <RouterLink to="/join" class="btn btn-gold mt-3">Join Us</RouterLink>
+          </div>
+        </nav>
+      </Transition>
+    </header>
 
+    <main id="content" class="flex-1">
+      <RouterView />
+    </main>
+
+    <footer class="mt-20 border-t-2 border-[#0c1530] bg-[#101a35] py-10 text-slate-400">
+      <div class="wrap flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+        <div>
+          <p class="font-display text-xl text-white">Counting Stars</p>
+          <p class="mt-1">Official Clan Headquarters, #29QCLVURL</p>
+          <p v-if="clan?.chatLanguage?.name" class="mt-1">Chat language: {{ clan.chatLanguage.name }}</p>
+        </div>
+        <p class="max-w-[52ch] text-sm leading-relaxed">
+          This material is unofficial and is not endorsed by Supercell. For more information see Supercell's
+          <a
+            href="https://www.supercell.com/fan-content-policy"
+            target="_blank"
+            rel="noopener"
+            class="text-white underline underline-offset-4"
+          >Fan Content Policy</a>.
+        </p>
+      </div>
+    </footer>
   </div>
 </template>
 
-
 <style scoped>
-
 .nav-link {
-  color: rgb(156 163 175);
-  font-size: 0.875rem;
-  transition: color 0.2s;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.75rem;
+  color: var(--color-slate-300);
+  font-weight: 700;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .nav-link:hover {
-  color: white;
+  color: #fff;
+  background: rgb(255 255 255 / 0.07);
 }
 
-.router-link-active.nav-link {
-  color: white;
+.nav-link.router-link-exact-active {
+  color: #fff;
+  background: var(--color-slate-800);
 }
 
-.mobile-nav-link {
-  display: block;
-  border-radius: 0.75rem;
-  padding: 0.8rem 1rem;
-  color: rgb(203 213 225);
-  font-size: 0.95rem;
-  font-weight: 600;
-  transition: background-color 0.2s, color 0.2s;
+.menu-enter-active,
+.menu-leave-active {
+  transition: opacity 180ms ease, transform 220ms var(--ease-out);
 }
 
-.mobile-nav-link:hover,
-.mobile-nav-link.router-link-active {
-  background: rgb(255 255 255 / 0.06);
-  color: white;
+.menu-enter-from,
+.menu-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
-
-.mobile-nav-join {
-  background: rgb(250 204 21);
-  color: black;
-  text-align: center;
-}
-
-.mobile-nav-join:hover,
-.mobile-nav-join.router-link-active {
-  background: rgb(253 224 71);
-  color: black;
-}
-
-.mobile-nav-admin {
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(255 255 255 / 0.03);
-}
-
 </style>

@@ -504,7 +504,7 @@ def update_clan_settings():
                 "error": "Minimum Town Hall must be a number"
             }), 400
 
-        if min_town_hall < 1 or min_town_hall > 18:
+        if min_town_hall < 1 or min_town_hall > 19:
             return jsonify({
                 "success": False,
                 "error": "Invalid minimum Town Hall"
@@ -766,7 +766,7 @@ def create_application():
         }), 400
 
 
-    if town_hall_level < 1 or town_hall_level > 18:
+    if town_hall_level < 1 or town_hall_level > 19:
 
         return jsonify({
             "success": False,

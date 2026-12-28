@@ -1,22 +1,18 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import {
-  Users,
-  Trophy,
-  Castle,
-  Swords,
-  Shield,
-  Coins,
-  Target,
-  TrendingUp
-} from 'lucide-vue-next'
+import GameIcon from '../components/GameIcon.vue'
+import LoadError from '../components/LoadError.vue'
+import PageHeader from '../components/PageHeader.vue'
+import TownHall from '../components/TownHall.vue'
+import WakingNote from '../components/WakingNote.vue'
 
-import { getClan, getMembers, getCurrentWar } from '../services/api'
+import { useClan } from '../composables/useClan'
+import { getMembers, getCurrentWar } from '../services/api'
 
 const loading = ref(true)
 const error = ref('')
 
-const clan = ref(null)
+const { clan, error: clanFailed, fetchClan } = useClan()
 const members = ref([])
 const war = ref(null)
 
@@ -77,10 +73,6 @@ const warResult = computed(() => {
   return 'Draw'
 })
 
-const attacksUsed = computed(() => {
-  return war.value?.clan?.attacks || 0
-})
-
 const averageStarsPerAttack = computed(() => {
   const members = war.value?.clan?.members || []
 
@@ -101,64 +93,55 @@ const averageStarsPerAttack = computed(() => {
   return (totalAttackStars / totalAttacks).toFixed(2)
 })
 
-const stats = computed(() => [
-  {
-    title: 'Clan Level',
-    value: clan.value?.clanLevel ?? '—',
-    icon: Castle
-  },
-  {
-    title: 'Members',
-    value: members.value.length,
-    icon: Users
-  },
-  {
-    title: 'Clan Points',
-    value: (clan.value?.clanPoints ?? 0).toLocaleString(),
-    icon: Trophy
-  },
-  {
-    title: 'Capital Points',
-    value: (clan.value?.clanCapitalPoints ?? 0).toLocaleString(),
-    icon: Shield
-  },
-  {
-    title: 'Average Town Hall',
-    value: averageTownHall.value,
-    icon: Castle
-  },
-  {
-    title: 'Average Trophies',
-    value: averageTrophies.value.toLocaleString(),
-    icon: Trophy
-  },
-  {
-    title: 'Total Donations',
-    value: totalDonations.value.toLocaleString(),
-    icon: Coins
-  },
-  {
-    title: 'Donations Received',
-    value: totalDonationsReceived.value.toLocaleString(),
-    icon: TrendingUp
-  }
+const clanStats = computed(() => [
+  { title: 'Clan level', value: clan.value?.clanLevel ?? '--', icon: 'castle' },
+  { title: 'Members', value: members.value.length, icon: 'helmet' },
+  { title: 'Clan points', value: (clan.value?.clanPoints ?? 0).toLocaleString(), icon: 'trophy' },
+  // Everyone drops to 0 trophies when a league season resets.
+  averageTrophies.value > 0
+    ? { title: 'Average trophies', value: averageTrophies.value.toLocaleString(), icon: 'shield' }
+    : { title: 'War wins', value: (clan.value?.warWins ?? 0).toLocaleString(), icon: 'swords' }
 ])
+
+const hasWar = computed(() => Boolean(war.value?.clan?.name) && war.value.state !== 'notInWar')
+
+// A result only exists once the war is over.
+const warStats = computed(() => [
+  {
+    title: war.value?.state === 'warEnded' ? 'Result' : 'Status',
+    value: { warEnded: warResult.value, inWar: 'Battle Day', preparation: 'Preparation' }[war.value?.state] || '--',
+    icon: 'swords'
+  },
+  { title: 'Stars', value: war.value?.clan?.stars ?? 0, icon: 'star' },
+  {
+    title: 'Destruction',
+    value: `${Math.round((war.value?.clan?.destructionPercentage ?? 0) * 100) / 100}%`,
+    icon: 'target'
+  },
+  { title: 'Stars per attack', value: averageStarsPerAttack.value, icon: 'flame' }
+])
+
+const townHalls = computed(() => {
+  const counts = new Map()
+
+  members.value.forEach(({ townHallLevel }) => {
+    if (townHallLevel) counts.set(townHallLevel, (counts.get(townHallLevel) || 0) + 1)
+  })
+
+  return [...counts].sort((a, b) => b[0] - a[0])
+})
 
 const fetchStats = async () => {
   loading.value = true
   error.value = ''
 
   try {
-    const [clanResponse, membersResponse, warResponse] =
+    const [, membersResponse, warResponse] =
       await Promise.all([
-        getClan(),
+        fetchClan(),
         getMembers(),
         getCurrentWar()
       ])
-
-    if (clanResponse.code === 0) {
-      clan.value = clanResponse.data?.data
-    }
 
     if (membersResponse.code === 0) {
       members.value = membersResponse.data?.data || []
@@ -169,7 +152,7 @@ const fetchStats = async () => {
     }
 
     if (
-      clanResponse.code !== 0 &&
+      clanFailed.value &&
       membersResponse.code !== 0 &&
       warResponse.code !== 0
     ) {
@@ -187,254 +170,135 @@ onMounted(fetchStats)
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-950 text-white">
+  <div>
+    <PageHeader title="Clan statistics" icon="trophy">
+      A live overview of our clan's performance, members, donations, trophies and war activity.
+    </PageHeader>
 
-    <!-- Header -->
-    <section class="border-b border-slate-800 bg-slate-950">
-      <div class="mx-auto max-w-7xl px-6 py-12">
-
-        <p
-          class="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-yellow-400"
-        >
-          Counting Stars
-        </p>
-
-        <h1 class="text-4xl font-black tracking-tight md:text-5xl">
-          Clan Statistics
-        </h1>
-
-        <p class="mt-4 max-w-2xl text-slate-400">
-          A live overview of our clan's performance, members,
-          donations, trophies and war activity.
-        </p>
-
-      </div>
-    </section>
-
-    <main class="mx-auto max-w-7xl px-6 py-10">
-
-      <!-- Loading -->
-      <div
-        v-if="loading"
-        class="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center"
-      >
-        <div
-          class="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-yellow-400"
-        ></div>
-
-        <p class="text-slate-400">
-          Loading clan statistics...
-        </p>
+    <div class="wrap pt-10">
+      <!-- LOADING -->
+      <div v-if="loading" class="grid gap-4">
+        <WakingNote />
+        <div class="wait h-36 !rounded-3xl"></div>
+        <div class="wait h-64 !rounded-3xl"></div>
       </div>
 
-      <!-- Error -->
-      <div
-        v-else-if="error"
-        class="rounded-2xl border border-red-900 bg-red-950/40 p-6 text-red-300"
-      >
-        {{ error }}
-      </div>
+      <LoadError v-else-if="error" title="Clan statistics aren't loading" @retry="fetchStats" />
 
       <template v-else>
-
-        <!-- Main stats -->
-        <section
-          class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <div
-            v-for="stat in stats"
-            :key="stat.title"
-            class="rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-slate-700"
-          >
-            <div class="flex items-center justify-between">
-
-              <div
-                class="flex h-11 w-11 items-center justify-center rounded-xl bg-yellow-400/10 text-yellow-400"
-              >
-                <component :is="stat.icon" class="h-5 w-5" />
-              </div>
-
+        <!-- CLAN -->
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
+          <div v-for="stat in clanStats" :key="stat.title" class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <GameIcon :name="stat.icon" class="h-20 w-20" />
+            <div>
+              <dt class="text-slate-400">{{ stat.title }}</dt>
+              <dd class="num text-3xl sm:text-4xl">{{ stat.value }}</dd>
             </div>
+          </div>
+        </dl>
 
-            <p class="mt-5 text-sm text-slate-400">
-              {{ stat.title }}
-            </p>
-
-            <p class="mt-1 text-3xl font-black">
-              {{ stat.value }}
+        <!-- TOWN HALLS -->
+        <section v-if="townHalls.length" class="mt-16">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 class="text-4xl">Our Town Halls</h2>
+            <p class="text-lg text-slate-300">
+              Average level <strong class="num text-2xl font-normal text-white">{{ averageTownHall }}</strong>
             </p>
           </div>
+          <ul class="camp mt-6">
+            <li v-for="[level, count] in townHalls" :key="level" class="troop">
+              <span class="num self-start text-lg">x{{ count }}</span>
+              <TownHall :level="level" class="!h-16 !w-16" />
+            </li>
+          </ul>
         </section>
 
-        <!-- War Statistics -->
-        <section class="mt-10">
-
-          <div class="mb-5">
-            <p
-              class="text-sm font-semibold uppercase tracking-widest text-yellow-400"
-            >
-              War Performance
-            </p>
-
-            <h2 class="mt-2 text-2xl font-bold">
-              Latest War
-            </h2>
-          </div>
-
-          <div
-            class="grid gap-5 md:grid-cols-2 lg:grid-cols-4"
-          >
-
-            <!-- Result -->
-            <div
-              class="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-400/10 text-yellow-400"
-                >
-                  <Swords class="h-5 w-5" />
-                </div>
-
-                <span class="text-sm text-slate-400">
-                  Result
-                </span>
-              </div>
-
-              <p class="mt-5 text-3xl font-black">
-                {{ warResult }}
-              </p>
-            </div>
-
-            <!-- Stars -->
-            <div
-              class="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-400/10 text-yellow-400"
-                >
-                  <Trophy class="h-5 w-5" />
-                </div>
-
-                <span class="text-sm text-slate-400">
-                  Stars
-                </span>
-              </div>
-
-              <p class="mt-5 text-3xl font-black">
-                {{ war?.clan?.stars ?? 0 }}
-              </p>
-            </div>
-
-            <!-- Destruction -->
-            <div
-              class="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-400/10 text-yellow-400"
-                >
-                  <Target class="h-5 w-5" />
-                </div>
-
-                <span class="text-sm text-slate-400">
-                  Destruction
-                </span>
-              </div>
-
-              <p class="mt-5 text-3xl font-black">
-                {{ war?.clan?.destructionPercentage ?? 0 }}%
-              </p>
-            </div>
-
-            <!-- Average Stars -->
-            <div
-              class="rounded-2xl border border-slate-800 bg-slate-900 p-6"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-400/10 text-yellow-400"
-                >
-                  <TrendingUp class="h-5 w-5" />
-                </div>
-
-                <span class="text-sm text-slate-400">
-                  Stars / Attack
-                </span>
-              </div>
-
-              <p class="mt-5 text-3xl font-black">
-                {{ averageStarsPerAttack }}
-              </p>
-            </div>
-
-          </div>
-        </section>
-
-        <!-- Clan information -->
-        <section class="mt-10">
-
-          <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-
-            <div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-
+        <!-- DONATIONS -->
+        <section class="mt-16">
+          <div class="paper flex flex-col gap-6 p-7 sm:p-10 md:flex-row md:items-center md:gap-10">
+            <GameIcon name="coins" class="h-28 w-28 sm:h-36 sm:w-36" />
+            <h2 class="flex-1 text-4xl">Donations</h2>
+            <dl class="flex flex-wrap gap-x-12 gap-y-5">
               <div>
-                <p class="text-sm text-slate-400">
-                  Clan
-                </p>
-
-                <h2 class="mt-1 text-2xl font-bold">
-                  {{ clan?.name || 'Counting Stars' }}
-                </h2>
-
-                <p class="mt-1 font-mono text-sm text-slate-500">
-                  {{ clan?.tag || '#29QCLVURL' }}
-                </p>
+                <dt class="font-bold text-bark">Total donated</dt>
+                <dd class="num text-5xl">{{ totalDonations.toLocaleString() }}</dd>
               </div>
-
-              <div class="flex flex-wrap gap-3">
-
-                <div class="rounded-xl bg-slate-800 px-4 py-3">
-                  <p class="text-xs text-slate-500">
-                    Location
-                  </p>
-
-                  <p class="font-semibold">
-                    {{ clan?.location?.name || 'International' }}
-                  </p>
-                </div>
-
-                <div class="rounded-xl bg-slate-800 px-4 py-3">
-                  <p class="text-xs text-slate-500">
-                    Capital Hall
-                  </p>
-
-                  <p class="font-semibold">
-                    Level {{ clan?.clanCapital?.capitalHallLevel || '—' }}
-                  </p>
-                </div>
-
-                <div class="rounded-xl bg-slate-800 px-4 py-3">
-                  <p class="text-xs text-slate-500">
-                    Capital Points
-                  </p>
-
-                  <p class="font-semibold">
-                    {{ (clan?.clanCapitalPoints ?? 0).toLocaleString() }}
-                  </p>
-                </div>
-
+              <div>
+                <dt class="font-bold text-bark">Total received</dt>
+                <dd class="num text-5xl">{{ totalDonationsReceived.toLocaleString() }}</dd>
               </div>
-
-            </div>
-
+            </dl>
           </div>
-
         </section>
 
-      </template>
+        <!-- WAR -->
+        <section class="mt-16">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <h2 class="text-4xl">Latest war</h2>
+            <RouterLink v-if="hasWar" to="/wars" class="btn btn-night btn-small">View every attack</RouterLink>
+          </div>
+          <dl v-if="hasWar" class="war mt-6">
+            <div v-for="stat in warStats" :key="stat.title">
+              <GameIcon :name="stat.icon" class="h-14 w-14" />
+              <dt class="mt-3 font-bold text-[#ffd9cf]">{{ stat.title }}</dt>
+              <dd class="num text-3xl">{{ stat.value }}</dd>
+            </div>
+          </dl>
+          <p v-else class="mt-4 text-lg text-slate-300">Counting Stars is not in a war right now.</p>
+        </section>
 
-    </main>
+        <!-- CLAN CAPITAL -->
+        <section class="mt-16 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
+          <GameIcon name="capital" class="h-36 w-36" />
+          <div>
+            <h2 class="text-4xl">Clan Capital</h2>
+            <dl class="mt-4 flex flex-wrap gap-x-12 gap-y-4">
+              <div>
+                <dt class="text-slate-400">Capital Hall</dt>
+                <dd class="num text-3xl">Level {{ clan?.clanCapital?.capitalHallLevel || '--' }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Capital points</dt>
+                <dd class="num text-3xl">{{ (clan?.clanCapitalPoints ?? 0).toLocaleString() }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-400">Location</dt>
+                <dd class="num text-3xl">{{ clan?.location?.name || 'International' }}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </template>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.camp {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: 0.6rem;
+}
+
+/* Unit slots, like an army camp */
+.troop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.5rem 0.7rem 0.9rem;
+  border: 2px solid #0c1530;
+  border-radius: 0.9rem;
+  background: linear-gradient(#5f7cc4, #3c5597);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25);
+}
+
+.war {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1.75rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 2px solid var(--color-ink);
+  border-radius: 1.25rem;
+  background: linear-gradient(115deg, var(--color-crimson-deep), var(--color-crimson));
+}
+</style>

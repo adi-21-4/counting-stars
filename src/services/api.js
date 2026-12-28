@@ -1,7 +1,11 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: 'https://counting-stars-ge5i.onrender.com/api',
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    'https://counting-stars-ge5i.onrender.com/api',
+  // The hosted backend can take about a minute to wake up.
+  timeout: 90000,
   headers: {
     'Content-Type': 'application/json'
   }

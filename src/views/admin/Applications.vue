@@ -1,14 +1,10 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import {
-  ArrowLeft,
-  Check,
-  X,
-  Clock,
-  User,
-  MessageCircle
-} from 'lucide-vue-next'
 import api from '../../services/api'
+import AdminLayout from '../../components/AdminLayout.vue'
+import GameIcon from '../../components/GameIcon.vue'
+import StatusTag from '../../components/StatusTag.vue'
+import TownHall from '../../components/TownHall.vue'
 
 const applications = ref([])
 const loading = ref(true)
@@ -39,7 +35,7 @@ const fetchApplications = async () => {
   } catch (err) {
     console.error(err)
 
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 || err.response?.status === 422) {
       localStorage.removeItem('admin_token')
       localStorage.removeItem('admin_user')
 
@@ -88,25 +84,6 @@ const updateStatus = async (application, status) => {
   }
 }
 
-const statusClass = status => {
-  if (status === 'approved') {
-    return 'border-green-900 bg-green-950/40 text-green-400'
-  }
-
-  if (status === 'rejected') {
-    return 'border-red-900 bg-red-950/40 text-red-400'
-  }
-
-  return 'border-yellow-900 bg-yellow-950/40 text-yellow-400'
-}
-
-const statusIcon = status => {
-  if (status === 'approved') return Check
-  if (status === 'rejected') return X
-
-  return Clock
-}
-
 const formatDate = date => {
   if (!date) return '—'
 
@@ -117,288 +94,50 @@ onMounted(fetchApplications)
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#080b12] text-white">
+  <AdminLayout title="Applications" text="Players who want to join Counting Stars." :loading="loading">
+    <p v-if="error" role="alert" class="notice notice-bad mb-6">{{ error }}</p>
 
-    <!-- Header -->
-    <section class="border-b border-white/10">
-      <div
-        class="mx-auto max-w-7xl px-6 py-8"
-      >
+    <div v-if="!applications.length" class="panel flex flex-col items-center p-10 text-center">
+      <GameIcon name="scroll" class="h-24 w-24" />
+      <h2 class="mt-4 text-2xl">No applications yet</h2>
+      <p class="mt-2 text-slate-300">New ones from the Join Us page appear here.</p>
+    </div>
 
-        <RouterLink
-          to="/admin"
-          class="mb-5 inline-flex items-center
-                 gap-2 text-sm text-slate-500
-                 transition hover:text-white"
-        >
-          <ArrowLeft class="h-4 w-4" />
-          Back to Dashboard
-        </RouterLink>
-
-        <p
-          class="text-sm font-semibold uppercase
-                 tracking-[0.25em] text-yellow-400"
-        >
-          Admin
-        </p>
-
-        <h1 class="mt-2 text-3xl font-black">
-          Recruitment Applications
-        </h1>
-
-        <p class="mt-2 text-slate-500">
-          Review players who want to join Counting Stars.
-        </p>
-
-      </div>
-    </section>
-
-
-    <main class="mx-auto max-w-7xl px-6 py-10">
-
-      <!-- Error -->
-      <div
-        v-if="error"
-        class="mb-6 rounded-xl border
-               border-red-900 bg-red-950/40
-               px-5 py-4 text-red-300"
-      >
-        {{ error }}
-      </div>
-
-
-      <!-- Loading -->
-      <div
-        v-if="loading"
-        class="rounded-2xl border border-slate-800
-               bg-slate-900 p-10 text-center"
-      >
-        <div
-          class="mx-auto mb-4 h-10 w-10
-                 animate-spin rounded-full border-4
-                 border-slate-700 border-t-yellow-400"
-        ></div>
-
-        <p class="text-slate-500">
-          Loading applications...
-        </p>
-      </div>
-
-
-      <!-- Empty -->
-      <div
-        v-else-if="applications.length === 0"
-        class="rounded-2xl border border-slate-800
-               bg-slate-900 p-12 text-center"
-      >
-
-        <User
-          class="mx-auto h-12 w-12 text-slate-700"
-        />
-
-        <h2 class="mt-5 text-xl font-bold">
-          No applications yet
-        </h2>
-
-        <p class="mt-2 text-slate-500">
-          New recruitment applications will appear here.
-        </p>
-
-      </div>
-
-
-      <!-- Applications -->
-      <div
-        v-else
-        class="space-y-5"
-      >
-
-        <article
-          v-for="application in applications"
-          :key="application.id"
-          class="rounded-2xl border
-                 border-slate-800 bg-slate-900 p-6"
-        >
-
-          <!-- Top -->
-          <div
-            class="flex flex-col gap-5
-                   lg:flex-row lg:items-start
-                   lg:justify-between"
-          >
-
-            <div>
-
-              <div class="flex flex-wrap items-center gap-3">
-
-                <h2 class="text-2xl font-black">
-                  {{ application.playerName }}
-                </h2>
-
-                <span
-                  class="rounded-lg border px-3 py-1
-                         text-xs font-bold uppercase"
-                  :class="statusClass(application.status)"
-                >
-                  <component
-                    :is="statusIcon(application.status)"
-                    class="mr-1 inline h-3.5 w-3.5"
-                  />
-
-                  {{ application.status }}
-                </span>
-
-              </div>
-
-              <p
-                class="mt-1 font-mono text-sm
-                       text-slate-500"
-              >
-                {{ application.playerTag }}
-              </p>
-
+    <ul v-else class="space-y-5">
+      <li v-for="application in applications" :key="application.id" class="panel p-5 sm:p-7">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-4">
+          <TownHall :level="application.townHallLevel" class="!h-20 !w-20" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-3">
+              <h2 class="break-words text-2xl">{{ application.playerName }}</h2>
+              <StatusTag :status="application.status" />
             </div>
-
-
-            <!-- Actions -->
-            <div
-              v-if="application.status === 'pending'"
-              class="flex gap-3"
-            >
-
-              <button
-                @click="updateStatus(application, 'approved')"
-                :disabled="updating === application.id"
-                class="flex items-center gap-2
-                       rounded-xl bg-green-500/10
-                       px-4 py-2.5 text-sm
-                       font-bold text-green-400
-                       transition hover:bg-green-500/20
-                       disabled:opacity-50"
-              >
-                <Check class="h-4 w-4" />
-                Approve
-              </button>
-
-              <button
-                @click="updateStatus(application, 'rejected')"
-                :disabled="updating === application.id"
-                class="flex items-center gap-2
-                       rounded-xl bg-red-500/10
-                       px-4 py-2.5 text-sm
-                       font-bold text-red-400
-                       transition hover:bg-red-500/20
-                       disabled:opacity-50"
-              >
-                <X class="h-4 w-4" />
-                Reject
-              </button>
-
-            </div>
-
+            <p class="mt-1 text-slate-300">{{ application.playerTag }}</p>
           </div>
-
-
-          <!-- Player information -->
-          <div
-            class="mt-6 grid gap-3
-                   sm:grid-cols-2 lg:grid-cols-4"
-          >
-
-            <div class="rounded-xl bg-slate-950 p-4">
-              <p class="text-xs text-slate-600">
-                Town Hall
-              </p>
-
-              <p class="mt-1 font-bold">
-                TH{{ application.townHallLevel }}
-              </p>
-            </div>
-
-            <div class="rounded-xl bg-slate-950 p-4">
-              <p class="text-xs text-slate-600">
-                Ranked League
-              </p>
-
-              <p class="mt-1 font-bold">
-                {{ application.league || 'Not provided' }}
-              </p>
-            </div>
-
-            <div class="rounded-xl bg-slate-950 p-4">
-              <p class="text-xs text-slate-600">
-                Age
-              </p>
-
-              <p class="mt-1 font-bold">
-                {{ application.age }}
-              </p>
-            </div>
-
-            <div class="rounded-xl bg-slate-950 p-4">
-              <p class="text-xs text-slate-600">
-                Discord
-              </p>
-
-              <p class="mt-1 truncate font-bold">
-                {{ application.discord || 'Not provided' }}
-              </p>
-            </div>
-
+          <div v-if="application.status === 'pending'" class="flex w-full gap-3 sm:w-auto">
+            <button type="button" class="btn btn-green btn-small flex-1" :disabled="updating === application.id" @click="updateStatus(application, 'approved')">Approve</button>
+            <button type="button" class="btn btn-night btn-small flex-1" :disabled="updating === application.id" @click="updateStatus(application, 'rejected')">Reject</button>
           </div>
+        </div>
 
-
-          <!-- Reason -->
-          <div
-            class="mt-5 rounded-xl border
-                   border-slate-800 bg-slate-950 p-5"
-          >
-
-            <div class="flex items-center gap-2">
-              <MessageCircle
-                class="h-4 w-4 text-yellow-400"
-              />
-
-              <p class="text-sm font-bold">
-                Why they want to join
-              </p>
-            </div>
-
-            <p
-              class="mt-3 whitespace-pre-line
-                     text-sm leading-6 text-slate-400"
-            >
-              {{ application.reason }}
-            </p>
-
+        <dl class="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+          <div v-for="[label, value] in [
+            ['Ranked League', application.league || 'Not given'],
+            ['Age', application.age],
+            ['Discord', application.discord || 'Not given']
+          ]" :key="label">
+            <dt class="text-sm text-slate-300">{{ label }}</dt>
+            <dd class="break-all text-lg font-extrabold">{{ value }}</dd>
           </div>
+        </dl>
 
+        <h3 class="mt-5 text-sm text-slate-300">Why they want to join</h3>
+        <p class="mt-1 max-w-[70ch] whitespace-pre-line break-words leading-relaxed">{{ application.reason }}</p>
 
-          <!-- Footer -->
-          <div
-            class="mt-5 flex flex-wrap gap-4
-                   text-xs text-slate-600"
-          >
-
-            <span>
-              Applied:
-              {{ formatDate(application.createdAt) }}
-            </span>
-
-            <span
-              v-if="application.reviewedBy"
-            >
-              Reviewed by:
-              {{ application.reviewedBy }}
-            </span>
-
-          </div>
-
-        </article>
-
-      </div>
-
-    </main>
-
-  </div>
+        <p class="mt-5 text-sm text-slate-400">
+          Applied {{ formatDate(application.createdAt) }}<template v-if="application.reviewedBy">. Reviewed by {{ application.reviewedBy }}</template>
+        </p>
+      </li>
+    </ul>
+  </AdminLayout>
 </template>

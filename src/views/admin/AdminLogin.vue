@@ -1,8 +1,9 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ShieldCheck, LockKeyhole, User } from 'lucide-vue-next'
 import api from '../../services/api'
+import AuthLayout from '../../components/AuthLayout.vue'
+import PasswordField from '../../components/PasswordField.vue'
 
 const router = useRouter()
 
@@ -48,7 +49,7 @@ const login = async () => {
 
     error.value =
       err.response?.data?.error ||
-      'Unable to login. Please try again.'
+      "We couldn't sign you in. Check your connection and try again."
   } finally {
     loading.value = false
   }
@@ -56,179 +57,25 @@ const login = async () => {
 </script>
 
 <template>
-  <div
-    class="flex min-h-[calc(100vh-100px)] items-center
-           justify-center bg-[#080b12] px-6 py-12"
-  >
-
-    <div class="w-full max-w-md">
-
-      <!-- Logo -->
-      <div class="mb-8 text-center">
-
-        <div
-          class="mx-auto flex h-16 w-16 items-center
-                 justify-center rounded-2xl
-                 bg-yellow-400 text-3xl
-                 shadow-lg shadow-yellow-400/20"
-        >
-          🛡️
-        </div>
-
-        <h1 class="mt-5 text-3xl font-black">
-          Admin Login
-        </h1>
-
-        <p class="mt-2 text-slate-500">
-          Counting Stars Headquarters
-        </p>
-
+  <AuthLayout title="Leaders only" text="Sign in to review applications, post announcements and change clan settings." icon="castle">
+    <h2 class="text-3xl">Sign in</h2>
+    <form class="mt-6 space-y-5" @submit.prevent="login">
+      <div>
+        <label for="username" class="label">Username</label>
+        <input id="username" v-model="username" type="text" autocomplete="username" autocapitalize="none" class="field" />
       </div>
-
-      <!-- Login card -->
-      <div
-        class="rounded-2xl border border-white/10
-               bg-slate-900 p-7 shadow-2xl"
-      >
-
-        <form
-          @submit.prevent="login"
-          class="space-y-6"
-        >
-
-          <!-- Username -->
-          <div>
-
-            <label
-              class="mb-2 block text-sm font-medium"
-            >
-              Username
-            </label>
-
-            <div class="relative">
-
-              <User
-                class="absolute left-4 top-1/2
-                       h-5 w-5 -translate-y-1/2
-                       text-slate-500"
-              />
-
-              <input
-                v-model="username"
-                type="text"
-                autocomplete="username"
-                placeholder="Enter username"
-                class="w-full rounded-xl border
-                       border-slate-700 bg-slate-950
-                       py-3 pl-12 pr-4 text-white
-                       outline-none transition
-                       placeholder:text-slate-600
-                       focus:border-yellow-400"
-              />
-
-            </div>
-
-          </div>
-
-          <!-- Password -->
-          <div>
-
-            <label
-              class="mb-2 block text-sm font-medium"
-            >
-              Password
-            </label>
-
-            <div class="relative">
-
-              <LockKeyhole
-                class="absolute left-4 top-1/2
-                       h-5 w-5 -translate-y-1/2
-                       text-slate-500"
-              />
-
-              <input
-                v-model="password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="Enter password"
-                class="w-full rounded-xl border
-                       border-slate-700 bg-slate-950
-                       py-3 pl-12 pr-4 text-white
-                       outline-none transition
-                       placeholder:text-slate-600
-                       focus:border-yellow-400"
-              />
-
-            </div>
-
-          </div>
-
-          <!-- Error -->
-          <div
-            v-if="error"
-            class="rounded-xl border
-                   border-red-900 bg-red-950/40
-                   px-4 py-3 text-sm text-red-300"
-          >
-            {{ error }}
-          </div>
-
-          <!-- Submit -->
-          <button
-            type="submit"
-            :disabled="loading"
-            class="flex w-full items-center
-                   justify-center gap-2 rounded-xl
-                   bg-yellow-400 px-6 py-3.5
-                   font-bold text-black transition
-                   hover:bg-yellow-300
-                   disabled:cursor-not-allowed
-                   disabled:opacity-60"
-          >
-
-            <ShieldCheck class="h-5 w-5" />
-
-            {{
-              loading
-                ? 'Signing in...'
-                : 'Sign In'
-            }}
-
-          </button>
-
-        </form>
-
-        <!-- Admin registration -->
-        <div class="mt-6 border-t border-slate-800 pt-5 text-center">
-          <p class="text-sm text-slate-500">
-            Need admin access?
-          </p>
-
-          <RouterLink
-            to="/admin/register"
-            class="mt-2 inline-block font-semibold text-yellow-400 transition hover:text-yellow-300"
-          >
-            Request Admin Access →
-          </RouterLink>
-        </div>
-
+      <div>
+        <label for="password" class="label">Password</label>
+        <PasswordField id="password" v-model="password" autocomplete="current-password" />
       </div>
-
-      <!-- Back -->
-      <div class="mt-6 text-center">
-
-        <RouterLink
-          to="/"
-          class="text-sm text-slate-500
-                 transition hover:text-white"
-        >
-          ← Back to Counting Stars
-        </RouterLink>
-
-      </div>
-
-    </div>
-
-  </div>
+      <p v-if="error" role="alert" class="notice notice-bad">{{ error }}</p>
+      <button type="submit" :disabled="loading" class="btn btn-gold w-full">
+        {{ loading ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+    <p class="mt-6">
+      Helping to run the clan?
+      <RouterLink to="/admin/register" class="font-extrabold underline underline-offset-4">Request admin access</RouterLink>
+    </p>
+  </AuthLayout>
 </template>
